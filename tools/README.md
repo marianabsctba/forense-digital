@@ -1,10 +1,31 @@
-# Guia de Instalação — Ferramentas do Laboratório
+# Ferramentas do Laboratório — Forense Digital em Nuvem (AWS)
 
-**Forense Digital em Nuvem (AWS)**
-Passo a passo para instalar, configurar e validar todas as ferramentas usadas no laboratório.
+**Guia central para instalar, configurar e validar todo o ambiente do laboratório.**
+Comece por este arquivo e siga os guias específicos conforme a necessidade.
 
 > **Autor:** Professor Diego Bispo
 > **Disciplina:** Forense Digital — Coleta e Análise em Cloud (AWS)
+
+---
+
+## 📚 Guias neste diretório
+
+| Arquivo | Quando usar |
+|---|---|
+| **README.md** *(você está aqui)* | Instalação geral de todas as ferramentas |
+| [**AWS-CREDENCIAIS.md**](./AWS-CREDENCIAIS.md) | Depois de instalar o AWS CLI — para conectar sua conta AWS |
+| [**TERRAFORM-WINDOWS.md**](./TERRAFORM-WINDOWS.md) | Instalação detalhada do Terraform no Windows (3 métodos) |
+| [**TERRAFORM-AWS.md**](./TERRAFORM-AWS.md) | Depois das credenciais — para o Terraform autenticar na AWS e provisionar o laboratório |
+
+### Ordem sugerida
+
+```mermaid
+graph LR
+    A[README.md<br/>Instalação] --> B[AWS-CREDENCIAIS.md<br/>Configurar CLI]
+    A --> C[TERRAFORM-WINDOWS.md<br/>Instalar no Windows]
+    B --> D[TERRAFORM-AWS.md<br/>Provisionar laboratório]
+    C --> D
+```
 
 ---
 
@@ -25,6 +46,7 @@ Passo a passo para instalar, configurar e validar todas as ferramentas usadas no
 - [4. Verificação final](#4-verificação-final)
 - [5. Solução de problemas](#5-solução-de-problemas)
 - [Checklist de instalação](#checklist-de-instalação)
+- [Próximos passos](#-próximos-passos)
 
 ---
 
@@ -83,6 +105,9 @@ sudo ./aws/install
 aws --version
 ```
 
+> [!TIP]
+> Depois de instalar o AWS CLI, siga o guia [**AWS-CREDENCIAIS.md**](./AWS-CREDENCIAIS.md) para conectar sua conta.
+
 ---
 
 ### 2.2. Terraform
@@ -125,6 +150,9 @@ sudo apt update && sudo apt install terraform
 ```bash
 terraform -version
 ```
+
+> [!TIP]
+> **Está no Windows?** O guia [**TERRAFORM-WINDOWS.md**](./TERRAFORM-WINDOWS.md) traz três métodos completos (manual, `winget` e Chocolatey), com passo a passo do PATH e troubleshooting específico do Windows.
 
 ---
 
@@ -320,6 +348,9 @@ Saída esperada (exemplo):
 }
 ```
 
+> [!NOTE]
+> Não sabe como configurar as credenciais AWS? Siga o guia [**AWS-CREDENCIAIS.md**](./AWS-CREDENCIAIS.md).
+
 ---
 
 ## 5. Solução de problemas
@@ -357,6 +388,7 @@ pip install volatility3
 - [ ] AWS CLI instalado e respondendo (`aws --version`)
 - [ ] Terraform instalado e respondendo (`terraform -version`)
 - [ ] Python 3 instalado (`python3 --version`)
+- [ ] Credenciais AWS configuradas → ver [AWS-CREDENCIAIS.md](./AWS-CREDENCIAIS.md)
 - [ ] `aws sts get-caller-identity` retorna sua conta
 - [ ] *(Opcional)* Plugin do Session Manager, se for usar a CLI
 - [ ] *(Opcional)* Git, se for clonar o repositório
@@ -370,8 +402,15 @@ pip install volatility3
 
 ---
 
-> [!TIP]
-> Depois de instalar tudo, siga o **tutorial do aluno** para criar a conta AWS, provisionar a infraestrutura e rodar o laboratório.
+## 🚀 Próximos passos
+
+Com tudo instalado, siga a sequência:
+
+1. 🔑 **[Configurar credenciais AWS](./AWS-CREDENCIAIS.md)** — criar usuário IAM, gerar chaves e rodar `aws configure`
+2. ⚙️ **[Configurar Terraform para acessar a AWS](./TERRAFORM-AWS.md)** — provider, variáveis e ciclo `init → plan → apply`
+3. 🖥️ **[Instalação detalhada do Terraform no Windows](./TERRAFORM-WINDOWS.md)** — três métodos, incluindo o manual com PATH
+
+Depois disso, siga o **tutorial do aluno** para provisionar a infraestrutura e rodar o laboratório completo.
 
 ---
 

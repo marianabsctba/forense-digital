@@ -1,0 +1,33 @@
+# =============================================================================
+# terraform.tfvars.example — Modelo público para o repositório
+# -----------------------------------------------------------------------------
+# Este arquivo PODE ser comitado no Git. Ele mostra QUAIS variáveis o
+# laboratório aceita, sem expor os valores reais da sua rede.
+#
+# Como usar:
+#   1. Copie este arquivo:  cp terraform.tfvars.example terraform.tfvars
+#   2. Edite o terraform.tfvars com os valores da sua turma
+#   3. Rode terraform plan/apply normalmente
+# =============================================================================
+
+# CIDR autorizado a acessar a app web do laboratório.
+# Descubra o IP público da sala em: https://checkip.amazonaws.com
+# NUNCA use 0.0.0.0/0 — isso libera o mundo inteiro.
+lab_cidr = "203.0.113.0/24"  # <-- SUBSTITUA pelo CIDR da sua rede
+
+# Região AWS. Default é sa-east-1 (São Paulo).
+# region = "us-east-1"
+
+# Identificador do caso (aparece nas tags e nomes).
+# case_id = "INC-001"
+
+# --- Tipos de instância -----------------------------------------------------
+# Default é t3.micro nos dois (free tier, 750h/mês no 1º ano da conta).
+# Se o Plaso ficar lento demais no free tier, suba a estação forense:
+# instance_type_forensic = "t3.small"    # 2 GB RAM (~US$ 0,027/h)
+# instance_type_forensic = "t3.medium"   # 4 GB RAM (~US$ 0,054/h)
+
+# Desative se a conta já tiver esses recursos ativos (evita conflito).
+# enable_cloudtrail = true
+# enable_guardduty  = true
+# enable_flow_logs  = true

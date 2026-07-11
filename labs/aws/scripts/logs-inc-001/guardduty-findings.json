@@ -1,0 +1,59 @@
+{
+  "Findings": [
+    {
+      "SchemaVersion": "2.0",
+      "AccountId": "123456789012",
+      "Region": "sa-east-1",
+      "Type": "CryptoCurrency:EC2/BitcoinTool.B!DNS",
+      "Severity": 8.0,
+      "Title": "EC2 instance is querying a domain associated with crypto-currency activity.",
+      "Description": "EC2 instance i-0abc123def4567890 is communicating with a cryptocurrency mining pool.",
+      "Resource": {
+        "ResourceType": "Instance",
+        "InstanceDetails": {
+          "InstanceId": "i-0abc123def4567890"
+        }
+      },
+      "Service": {
+        "Action": {
+          "NetworkConnectionAction": {
+            "RemoteIpDetails": {
+              "IpAddressV4": "198.51.100.23"
+            },
+            "RemotePortDetails": {
+              "Port": 3333
+            }
+          }
+        }
+      },
+      "CreatedAt": "2025-11-18T03:30:00Z"
+    },
+    {
+      "SchemaVersion": "2.0",
+      "AccountId": "123456789012",
+      "Region": "sa-east-1",
+      "Type": "UnauthorizedAccess:IAMUser/MaliciousIPCaller.Custom",
+      "Severity": 7.0,
+      "Title": "API call invoked from a known malicious IP address.",
+      "Description": "User maria.devops invoked CreateUser from 203.0.113.10.",
+      "Resource": {
+        "ResourceType": "AccessKey",
+        "AccessKeyDetails": {
+          "UserName": "maria.devops"
+        }
+      },
+      "Service": {
+        "Action": {
+          "AwsApiCallAction": {
+            "Api": "CreateUser",
+            "ServiceName": "iam.amazonaws.com",
+            "RemoteIpDetails": {
+              "IpAddressV4": "203.0.113.10"
+            }
+          }
+        }
+      },
+      "CreatedAt": "2025-11-18T03:15:00Z"
+    }
+  ]
+}

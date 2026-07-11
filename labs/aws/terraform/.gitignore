@@ -1,0 +1,38 @@
+# =============================================================================
+# .gitignore — Terraform (laboratório de forense)
+# =============================================================================
+
+# --- Terraform internos -----------------------------------------------------
+.terraform/
+.terraform.lock.hcl
+
+# --- Estado (CONTÉM SECRETS EM TEXTO PURO — NUNCA COMITAR) ------------------
+*.tfstate
+*.tfstate.*
+*.tfstate.backup
+
+# --- Planos compilados ------------------------------------------------------
+*.tfplan
+*.tfplan.*
+
+# --- Variáveis com valores reais (contém CIDR da rede, seed, etc.) ---------
+*.tfvars
+*.tfvars.json
+!*.tfvars.example
+!terraform.tfvars.example
+
+# --- Overrides (usados só localmente) ---------------------------------------
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# --- Crash logs -------------------------------------------------------------
+crash.log
+crash.*.log
+
+# --- Credenciais (nunca deveriam estar aqui, mas por segurança) -------------
+.env
+.env.*
+credentials
+credentials.json

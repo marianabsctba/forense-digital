@@ -47,6 +47,12 @@ resource "aws_instance" "victim" {
   }
   tags = { Name = "victim-web-${var.case_id}", Role = "victim" }
 
+  # Mudar o user-data faria o Terraform parar e religar a vítima, apagando a
+  # memória (a evidência mais volátil). Depois de criada, ele é ignorado.
+  lifecycle {
+    ignore_changes = [user_data]
+  }
+
   depends_on = [aws_route_table_association.lab]
 }
 
@@ -70,6 +76,10 @@ resource "aws_instance" "victim_windows" {
     volume_type = "gp3"
   }
   tags = { Name = "victim-win-${var.case_id}", Role = "victim" }
+
+  lifecycle {
+    ignore_changes = [user_data]
+  }
 
   depends_on = [aws_route_table_association.lab]
 }

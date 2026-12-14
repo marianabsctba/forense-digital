@@ -109,7 +109,14 @@ try {
     New-Item -ItemType Directory -Force -Path $tmp | Out-Null
     $r = Invoke-Aws @("s3", "ls", "s3://$DATA", "--recursive")
     Write-Host $r.Saida
-    $r = Invoke-Aws @("s3", "cp", "s3://$DATA", $tmp, "--recursive", "--only-show-errors")
+    # Até 3 tentativas: uma falha de DNS ou rede local impede a cópia de chegar
+    # à AWS, e aí não fica nenhum GetObject no CloudTrail.
+    for ($t = 1; $t -le 3; $t++) {
+        $r = Invoke-Aws @("s3", "cp", "s3://$DATA", $tmp, "--recursive", "--only-show-errors")
+        if ($r.Codigo -eq 0) { break }
+        Start-Sleep -Seconds 5
+    }
+    if ($r.Codigo -ne 0) { Write-Host "   Falha na cópia: $($r.Saida)" -ForegroundColor Yellow }
     $baixados = (Get-ChildItem -Recurse -File $tmp | Measure-Object).Count
     Write-Host "   Arquivos copiados: $baixados (apagados da máquina local ao final)"
 

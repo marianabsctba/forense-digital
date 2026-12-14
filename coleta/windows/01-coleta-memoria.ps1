@@ -78,7 +78,7 @@ Write-Host "`n==> [1/5] Instalando AVML na vítima..."
 $cmd = aws ssm send-command --instance-ids $VICTIM_INSTANCE `
     --document-name "AWS-RunShellScript" `
     --comment "Instalar AVML - Caso $CASE_ID" `
-    --parameters 'commands=["curl -sL -o /tmp/avml https://github.com/microsoft/avml/releases/latest/download/avml","chmod +x /tmp/avml","/tmp/avml --version"]' `
+    --parameters 'commands=["curl -fsSL -o /tmp/avml https://github.com/microsoft/avml/releases/download/v0.21.0/avml","chmod +x /tmp/avml","/tmp/avml --version"]' `
     --region $REGION --output json | ConvertFrom-Json
 Wait-SsmCommand $cmd.Command.CommandId $VICTIM_INSTANCE
 

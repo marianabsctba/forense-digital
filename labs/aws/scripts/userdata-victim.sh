@@ -31,8 +31,10 @@ HTML
 
 # Pré-stage do AVML (captura de memória) para a aula fluir mesmo após quarentena.
 # Normalmente o perito traz seu próprio binário estático; aqui deixamos pronto.
-curl -sL -o /usr/local/bin/avml \
-  https://github.com/microsoft/avml/releases/latest/download/avml \
+# Versão fixada: a release v0.22.0 saiu sem binários, e o link "latest" devolvia
+# uma página "Not Found" de 9 bytes gravada no lugar do programa.
+curl -fsSL -o /usr/local/bin/avml \
+  https://github.com/microsoft/avml/releases/download/v0.21.0/avml \
   && chmod +x /usr/local/bin/avml || echo "AVML: baixe manualmente durante o lab"
 
 # --- TEMPO DO INCIDENTE (para a linha do tempo) ------------------------------

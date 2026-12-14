@@ -15,11 +15,13 @@ coleta/
 ├── windows/
 │   ├── 01-coleta-memoria.ps1      ← Fase 3.1: dump de memória via AVML + SSM
 │   ├── 02-coleta-disco.ps1        ← Fase 3.2: snapshot EBS + cópia p/ forense
-│   └── 03-coleta-logs.ps1         ← Fase 3.3: GuardDuty + CloudTrail + Flow Logs
+│   ├── 03-coleta-logs.ps1         ← Fase 3.3: GuardDuty + CloudTrail + Flow Logs
+│   └── 04-coleta-nuvem.ps1        ← Fase 3.4: CloudTrail original + IAM + EC2 + manifesto
 └── linux/
     ├── 01-coleta-memoria.sh
     ├── 02-coleta-disco.sh
-    └── 03-coleta-logs.sh
+    ├── 03-coleta-logs.sh
+    └── 04-coleta-nuvem.sh
 ```
 
 Cada trio (Windows/Linux) é funcionalmente **equivalente** — os alunos escolhem a linguagem da própria máquina.
@@ -64,6 +66,20 @@ Cada trio (Windows/Linux) é funcionalmente **equivalente** — os alunos escolh
 5. Calcula SHA-256 de cada arquivo e registra na custódia
 
 **Duração:** ~1-2 min
+
+### ☁️ `04-coleta-nuvem`: plano de controle da nuvem
+
+1. Registra a identidade AWS de quem coleta
+2. Baixa os **arquivos originais** do CloudTrail no S3 (inclusive eventos de dados, como o `GetObject` da exfiltração, que não aparecem no Event history)
+3. Roda `aws cloudtrail validate-logs` e guarda o resultado (integridade comprovada pelos digests assinados da AWS)
+4. Salva relatório de credenciais do IAM, autorizações da conta e chaves do `svc-backup-prod` com último uso
+5. Salva instâncias, security groups, volumes, snapshots e configuração dos Flow Logs
+6. Salva versões, Object Lock e criptografia do bucket de evidências
+7. Gera `MANIFESTO.sha256`, registra tudo na custódia e envia para `s3://<bucket>/nuvem/<timestamp>/`
+
+Se as variáveis ficarem com `XXXX`, o script lê os valores do `terraform output` do lab.
+
+**Duração:** ~1-3 min
 
 ---
 
@@ -123,6 +139,7 @@ cd .\coleta\windows
 .\01-coleta-memoria.ps1
 .\02-coleta-disco.ps1
 .\03-coleta-logs.ps1
+.\04-coleta-nuvem.ps1
 ```
 
 ### Linux / macOS (Bash)
@@ -133,6 +150,7 @@ cd coleta/linux
 ./01-coleta-memoria.sh
 ./02-coleta-disco.sh
 ./03-coleta-logs.sh
+./04-coleta-nuvem.sh
 ```
 
 ---
@@ -179,7 +197,7 @@ Se a instância não aparecer, ela não tem a IAM role SSM correta — reveja o 
 
 ### `AccessDenied` no bucket S3
 
-A IAM role da instância vítima tem permissão de escrita no bucket (`evidence_write` no Terraform). Se der `AccessDenied`, é porque as credenciais do seu **AWS CLI local** (não da instância) é que não têm permissão. Confira que seu usuário IAM tem `AdministratorAccess` ou pelo menos `AmazonS3FullAccess`.
+A IAM role da instância vítima só pode **gravar** no prefixo `memoria/` do bucket (`victim_evidence_put` no Terraform): não lista, não lê e não apaga. Se o upload da vítima der `AccessDenied`, confira se o destino começa com `memoria/`. Se der `AccessDenied`, é porque as credenciais do seu **AWS CLI local** (não da instância) é que não têm permissão. Confira que seu usuário IAM tem `AdministratorAccess` ou pelo menos `AmazonS3FullAccess`.
 
 ### `Snapshot falhou`
 

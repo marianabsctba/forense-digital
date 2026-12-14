@@ -11,7 +11,15 @@ Infraestrutura como código do laboratório **INC-001** (comprometimento de serv
 
 ```text
 terraform/
-├── main.tf                     # Toda a infraestrutura (VPC, EC2, S3, IAM, CloudTrail...)
+├── main.tf                     # Versões fixadas, provedor e tags padrão
+├── variables.tf                # Variáveis do laboratório
+├── rede.tf                     # VPC própria, sub-rede, rotas e security groups
+├── s3.tf                       # Bucket de evidências (Object Lock + KMS) e bucket de dados
+├── iam.tf                      # Papéis da vítima e da forense, usuário de persistência
+├── ec2.tf                      # Vítima Linux, vítima Windows (opcional) e estação forense
+├── logs.tf                     # CloudTrail, VPC Flow Logs e GuardDuty
+├── outputs.tf                  # Saídas usadas no roteiro e nos scripts
+├── .terraform.lock.hcl         # Versão exata do provedor (✅ comitar)
 ├── terraform.tfvars            # Valores REAIS (❌ NÃO comitar — no .gitignore)
 ├── terraform.tfvars.example    # Modelo público (✅ pode comitar)
 ├── .gitignore                  # Ignora .tfstate, .tfvars, .terraform/
@@ -23,6 +31,8 @@ terraform/
 > - `../scripts/userdata-victim.sh`
 > - `../scripts/userdata-forensic.sh`
 >
+> - `../scripts/userdata-victim-windows.ps1` (só com `enable_windows_victim = true`)
+>
 > Se essa pasta não existir, o `terraform apply` falha ao ler os arquivos.
 
 ---
@@ -31,14 +41,18 @@ terraform/
 
 | Recurso | Papel no laboratório |
 |---|---|
+| **VPC própria** (`10.42.0.0/16`, sem NAT) | Rede isolada do lab; não depende da VPC padrão |
 | **EC2 vítima** (`t3.micro`, Ubuntu 22.04) | Servidor web comprometido com artefatos inertes |
+| **EC2 vítima Windows** *(opcional, `t3.small`)* | Windows Server 2022 com artefatos inertes e auditoria ligada |
 | **EC2 estação forense** (`t3.micro`) | Máquina do perito, com Sleuth Kit/Volatility/Plaso |
-| **Bucket S3 de evidências** | Destino dos dumps de memória e coletas |
+| **Bucket S3 de evidências** | Dumps e coletas, com Object Lock (GOVERNANCE) e chave KMS própria |
+| **Bucket S3 de dados** | Dados fictícios da "empresa", alvo da exfiltração |
 | **Security Group inicial** | Restringe acesso da vítima ao `lab_cidr` |
 | **Security Group de quarentena** | Só egress 443 — aplicado na Fase 2 |
-| **IAM role + instance profile** | SSM + escrita no bucket de evidências |
-| **Usuário IAM `svc-backup-prod`** | IOC inerte para CloudTrail (persistência do "atacante") |
-| **CloudTrail** *(opcional)* | Registra ações de conta durante o cenário |
+| **Papel IAM da vítima** | SSM + gravação só em `memoria/` (sem ler, listar ou apagar) |
+| **Papel IAM da forense** | SSM + leitura e escrita de evidências + leitura do trail |
+| **Usuário IAM `svc-backup-prod`** | IOC para CloudTrail (persistência do "atacante"); a chave vem do `simular-ataque.ps1` |
+| **CloudTrail** *(opcional)* | Ações na conta, eventos de dados do S3 e validação de integridade |
 | **VPC Flow Logs** *(opcional)* | Captura tráfego para análise de C2 e minerador |
 | **GuardDuty** *(opcional)* | Findings para a Fase 1 (identificação) |
 
@@ -85,7 +99,7 @@ Este laboratório foi configurado para caber no **AWS Free Tier** quando a conta
 **Pré-requisitos** (ver documentação em [`../../../tools/`](../../../tools/)):
 
 - [x] AWS CLI instalado e conectado (`aws sts get-caller-identity` funcionando)
-- [x] Terraform ≥ 1.4 no PATH (`terraform -version`)
+- [x] Terraform ≥ 1.5 no PATH (`terraform -version`)
 - [x] Pasta `../scripts/` existe com `userdata-victim.sh` e `userdata-forensic.sh`
 - [x] **AWS Budget** criado com alerta na conta (ex.: US$ 20)
 
@@ -130,7 +144,7 @@ terraform init
 terraform plan
 ```
 
-Deve terminar com algo como `Plan: 23 to add, 0 to change, 0 to destroy.`
+Deve terminar com algo como `Plan: 43 to add, 0 to change, 0 to destroy.` com as opções padrão (44 com a vítima Windows).
 
 ### Provisionar
 
@@ -165,16 +179,20 @@ Depois rode `terraform apply` novamente.
 ### Reset entre turmas
 
 ```powershell
-terraform destroy
+..\scripts\destruir-lab.ps1
 terraform apply
 ```
 
 ### ⚠️ Limpeza obrigatória ao final da aula
 
 ```powershell
-terraform destroy
-# digite "yes" para confirmar
+..\scripts\destruir-lab.ps1
+# digite "yes" quando o terraform destroy pedir
 ```
+
+Um `terraform destroy` direto **falha** se ninguém desligou a proteção contra
+terminação da vítima (`OperationNotPermitted`). O script desliga antes e, no fim,
+oferece apagar os snapshots e volumes com a tag `Case` criados pelos alunos.
 
 Depois, confirme manualmente que nada ficou para trás:
 

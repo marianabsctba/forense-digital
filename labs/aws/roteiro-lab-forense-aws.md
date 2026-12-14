@@ -103,10 +103,15 @@ aws ssm start-session --target $VICTIM
 # Já dentro da vítima:
 sudo avml /tmp/mem-$CASE.lime
 sha256sum /tmp/mem-$CASE.lime | tee /tmp/mem-$CASE.sha256
-aws s3 cp /tmp/mem-$CASE.lime   $EVID/mem-$CASE.lime
-aws s3 cp /tmp/mem-$CASE.sha256 $EVID/mem-$CASE.sha256
+aws s3 cp /tmp/mem-$CASE.lime   $EVID/memoria/mem-$CASE.lime
+aws s3 cp /tmp/mem-$CASE.sha256 $EVID/memoria/mem-$CASE.sha256
 exit
 ```
+
+> A vítima só consegue **gravar** no prefixo `memoria/` do bucket: não lista, não
+> lê e não apaga. O bucket tem **Object Lock**: uma segunda gravação com o mesmo
+> nome vira nova versão, e a primeira continua intacta. Confira:
+> `aws s3api list-object-versions --bucket <bucket> --prefix memoria/`
 
 > Por que memória antes de tudo? A quarentena (egress 443) mantém o S3 acessível,
 > mas qualquer ação no SO altera a RAM. Capture cedo.
@@ -172,7 +177,28 @@ aws cloudtrail lookup-events --max-results 50 \
 aws s3 cp cloudtrail-$CASE.json $EVID/logs/cloudtrail-$CASE.json
 ```
 
-### 3.4 — Cadeia de custódia
+### 3.4: Plano de controle da nuvem (CloudTrail original, IAM, EC2)
+
+O Event history do 3.3 é cômodo, mas **não traz eventos de dados** (quem leu qual
+arquivo do S3) e só guarda 90 dias. A prova forte são os **arquivos originais**
+do trail, que vêm com *digests* assinados pela AWS a cada hora:
+
+```bash
+# Da máquina de controle, na raiz do repositório:
+./coleta/linux/04-coleta-nuvem.sh          # ou .\coleta\windows\04-coleta-nuvem.ps1
+```
+
+O script baixa os arquivos do trail, roda `aws cloudtrail validate-logs`, salva o
+relatório de credenciais do IAM, as chaves do `svc-backup-prod` com último uso, o
+estado das instâncias, security groups, volumes e snapshots, e sobe tudo para
+`$EVID/nuvem/<timestamp>/` com um `MANIFESTO.sha256`.
+
+> **Discussão:** o que o `validate-logs` prova e o que ele não prova? (Prova que
+> os arquivos entregues não foram alterados nem apagados depois da entrega. Não
+> prova que o evento em si foi legítimo, nem cobre o que aconteceu antes de o
+> trail existir.)
+
+### 3.5 — Cadeia de custódia
 
 Preencha uma tabela para **cada** artefato coletado:
 
@@ -181,9 +207,10 @@ Preencha uma tabela para **cada** artefato coletado:
 | mem-INC-001.lime | vítima (RAM) | _____ | _____ | _____ | bucket evidências |
 | INC-001.raw | snapshot EBS | _____ | _____ | _____ | estação forense + S3 |
 | cloudtrail-INC-001.json | CloudTrail | _____ | _____ | _____ | bucket evidências |
+| MANIFESTO.sha256 (nuvem/) | CloudTrail original, IAM, EC2 | _____ | _____ | _____ | bucket evidências |
 
 > **Discussão:** o snapshot é admissível como prova? O que garante que a cópia
-> não foi alterada? (hash + versionamento do bucket + registro de custódia)
+> não foi alterada? (hash + Object Lock e versionamento do bucket + registro de custódia)
 
 ---
 
@@ -226,7 +253,7 @@ mactime -b /cases/bodyfile -d > /cases/fs-timeline.csv
 
 ```bash
 cd /cases
-aws s3 cp $EVID/mem-$CASE.lime .
+aws s3 cp $EVID/memoria/mem-$CASE.lime .
 
 vol -f mem-$CASE.lime banners.Banners          # identifica o kernel (p/ símbolos)
 vol -f mem-$CASE.lime linux.pslist.PsList       # processos
@@ -247,6 +274,23 @@ jq '.[] | select(.Event=="CreateUser" or .Event=="CreateAccessKey")' cloudtrail-
 aws iam list-users --query "Users[?starts_with(UserName,'svc-backup')]"
 aws iam list-access-keys --user-name svc-backup-prod
 ```
+
+Agora a exfiltração, que só aparece nos **eventos de dados** dos arquivos originais
+do trail (coletados no 3.4):
+
+```bash
+cd ~/forense/$CASE/nuvem/<timestamp>/cloudtrail-original
+# Tudo o que a chave do svc-backup-prod fez, em ordem
+zcat $(find . -name '*.json.gz' -path '*CloudTrail/*') \
+  | jq -r '.Records[] | select(.userIdentity.userName=="svc-backup-prod")
+           | [.eventTime, .eventName, .sourceIPAddress, (.errorCode // "ok"),
+              (.requestParameters.key // "")] | @tsv' | sort
+```
+
+**Esperado:** `CreateAccessKey` (feito por um administrador), depois, com a chave
+nova: `GetCallerIdentity`, `ListBuckets`, `ListUsers` e `DescribeInstances` com
+`AccessDenied`, vários `GetObject` no bucket de dados e um `PutObject` negado no
+bucket de evidências.
 
 Correlacione: o IP `203.0.113.10` aparece nos logs do Apache (exploit), no cron
 (beacon) e nos VPC Flow Logs (rede). Amarre a atividade no SO com a atividade na
@@ -269,7 +313,7 @@ Produza o **relatório pericial** contendo:
 
 1. **Sumário executivo** — o que aconteceu, em uma página.
 2. **Metodologia** — como cada evidência foi coletada (ferramentas e ordem).
-3. **Cadeia de custódia** — a tabela da Fase 3.4.
+3. **Cadeia de custódia** — a tabela da Fase 3.5.
 4. **Linha do tempo** — do primeiro acesso (logs Apache) à persistência IAM.
 5. **IOCs** — IP `203.0.113.10`, arquivo `wp-conf.php`, processo `.kdevtmpfsi`,
    serviço `sys-health.service`, usuário IAM `svc-backup-prod`.
@@ -289,9 +333,38 @@ Produza o **relatório pericial** contendo:
 - [ ] Memória capturada e com hash (Fase 3.1)
 - [ ] Snapshot → volume-cópia → imagem `.raw` com hash, montada RO (Fase 3.2)
 - [ ] Logs de nuvem exportados (Fase 3.3)
-- [ ] Cadeia de custódia preenchida (Fase 3.4)
+- [ ] CloudTrail original coletado e validado com `validate-logs` (Fase 3.4)
+- [ ] Cadeia de custódia preenchida (Fase 3.5)
 - [ ] Webshell, persistência e minerador identificados no disco (Fase 4.1)
 - [ ] Processos maliciosos confirmados na memória (Fase 4.2)
 - [ ] Autoria e persistência IAM rastreadas no CloudTrail (Fase 4.3)
+- [ ] Exfiltração do bucket de dados comprovada por eventos de dados (Fase 4.3)
 - [ ] Linha do tempo consolidada (Fase 4.4)
 - [ ] Relatório pericial entregue (Fase 5)
+
+---
+
+## Apêndice: vítima Windows (opcional)
+
+Com `enable_windows_victim = true`, o lab cria também uma vítima Windows Server
+2022 com artefatos inertes: conta local `svc-backup` no grupo Administrators,
+chave Run `SysHealth`, tarefa agendada que faz beacon para `203.0.113.10`, um
+comando `-EncodedCommand`, arquivo com extensão dupla em
+`C:\Users\Public\Downloads` e auditoria já ligada (4688 com linha de comando,
+4720, 4732, 4698 e 4104).
+
+Coleta de memória via SSM (o WinPmem fica em `C:\Tools`; use o caminho completo do AWS CLI, porque o agente SSM pode ter subido antes da instalação e não enxergar o PATH novo):
+
+```bash
+WIN=$(terraform -chdir=labs/aws/terraform output -raw victim_windows_instance_id)
+aws ssm send-command --instance-ids "$WIN" --document-name AWS-RunPowerShellScript \
+  --parameters '{"commands":[
+    "C:\\Tools\\winpmem_mini_x64.exe C:\\Windows\\Temp\\mem.raw",
+    "(Get-FileHash C:\\Windows\\Temp\\mem.raw -Algorithm SHA256).Hash",
+    "& \"C:\\Program Files\\Amazon\\AWSCLIV2\\aws.exe\" s3 cp C:\\Windows\\Temp\\mem.raw s3://<bucket>/memoria/mem-win-INC-001.raw --region <regiao>"
+  ]}'
+```
+
+Exporte os logs de evento com `wevtutil epl Security C:\Windows\Temp\Security.evtx`
+(e `Microsoft-Windows-PowerShell/Operational`, `Microsoft-Windows-TaskScheduler/Operational`)
+e siga a mesma lógica de hash e custódia da vítima Linux.

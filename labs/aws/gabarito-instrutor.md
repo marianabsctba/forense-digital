@@ -199,3 +199,36 @@ essa conclusão pela correlação IP × usuário no CloudTrail.
 
 > Penalize a montagem do disco sem `ro,noload` (altera a evidência) e a captura
 > de memória feita depois de mexer no sistema (contaminação da RAM).
+
+---
+
+## 8. Rastros reais na conta (scripts/simular-ataque.ps1)
+
+Os logs de `scripts/logs-inc-001/` contam a história de 18/11/2025 (com
+`maria.devops` e o IP `203.0.113.10`). Já o `simular-ataque.ps1`, rodado pelo
+instrutor antes da aula, deixa rastros **reais** na conta de treinamento, com a
+data do dia. O aluno deve encontrá-los nos arquivos originais do trail (Fase 3.4)
+e não confundir as duas camadas.
+
+| Ordem | Evento | Quem | Resultado | Onde aparece |
+|---|---|---|---|---|
+| 1 | `CreateAccessKey` para `svc-backup-prod` | perfil do instrutor | ok | Event history e trail |
+| 2 | `GetCallerIdentity` | `svc-backup-prod` | ok | Event history e trail |
+| 3 | `ListBuckets` | `svc-backup-prod` | ok | Event history e trail |
+| 4 | `ListUsers`, `DescribeInstances`, `ListAttachedUserPolicies` | `svc-backup-prod` | `AccessDenied` | Event history e trail |
+| 5 | `GetObject` (3 objetos) no bucket de dados | `svc-backup-prod` | ok | **só no trail** (evento de dados) |
+| 6 | `PutObject` em `memoria/limpeza.txt` no bucket de evidências | `svc-backup-prod` | `AccessDenied` | **só no trail** (evento de dados) |
+
+**Pontos de correção:**
+- O `sourceIPAddress` é o IP público da máquina do instrutor, que faz o papel
+  do atacante. Anote esse IP antes da aula para conferir as respostas.
+- Quem buscou a exfiltração só no Event history (Fase 3.3) não acha os
+  `GetObject`. É a lição central da Fase 3.4: eventos de dados exigem o trail.
+- A sequência de `AccessDenied` logo depois de uma chave nova é o padrão clássico
+  de reconhecimento com credencial roubada.
+- O `PutObject` negado mostra o valor do papel mínimo e do Object Lock: o
+  atacante tentou mexer na prova e não conseguiu.
+- `iam-access-key-last-used-<id>.json` (coletado pelo 04-coleta-nuvem) deve
+  mostrar a chave usada no serviço `s3`, na região do lab.
+- O `cloudtrail-validate-logs.txt` só valida arquivos depois do primeiro digest
+  (até 1 hora após o `apply`). Rode o `simular-ataque.ps1` com antecedência.

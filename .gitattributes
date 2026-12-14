@@ -1,2 +1,10 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Scripts que rodam em Linux precisam de LF mesmo quando o clone é feito no
+# Windows (core.autocrlf=true). Com CRLF o user-data da EC2 falha com
+# "/bin/bash^M: bad interpreter" e a vítima sobe sem nenhum artefato.
+*.sh  text eol=lf
+*.py  text eol=lf
+*.tf  text eol=lf
+*.hcl text eol=lf

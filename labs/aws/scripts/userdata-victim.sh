@@ -16,6 +16,12 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update -y
 apt-get install -y apache2 php libapache2-mod-php curl unzip jq
 
+# AWS CLI v2: a AMI do Ubuntu não traz o CLI, e sem ele a vítima não consegue
+# enviar o dump de memória ao bucket de evidências (Fase 3.1 e 01-coleta-memoria).
+curl -sL -o /tmp/awscliv2.zip https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip \
+  && unzip -q /tmp/awscliv2.zip -d /tmp && /tmp/aws/install \
+  && rm -rf /tmp/aws /tmp/awscliv2.zip || echo "AWS CLI: instale manualmente durante o lab"
+
 # App web "vulnerável" (apenas estática — o comprometimento é PRÉ-PLANTADO,
 # não há RCE real exposto). Restrição de rede é feita pelo Security Group.
 mkdir -p /var/www/html/uploads

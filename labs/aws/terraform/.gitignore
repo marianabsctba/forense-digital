@@ -4,7 +4,7 @@
 
 # --- Terraform internos -----------------------------------------------------
 .terraform/
-.terraform.lock.hcl
+# .terraform.lock.hcl VAI para o Git: fixa a versão do provedor para a turma toda
 
 # --- Estado (CONTÉM SECRETS EM TEXTO PURO — NUNCA COMITAR) ------------------
 *.tfstate

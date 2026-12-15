@@ -25,6 +25,22 @@ $REGION           = "sa-east-1"
 $OPERATOR         = $env:USERNAME           # quem coletou (para cadeia de custódia)
 $OUTPUT_DIR       = "$env:USERPROFILE\forense\$CASE_ID"
 
+# Se as variáveis acima ficarem com XXXX, o script lê os valores do
+# `terraform output` do lab (não precisa copiar nada à mão).
+$TERRAFORM_DIR    = Join-Path $PSScriptRoot "..\..\labs\aws\terraform"
+if ($VICTIM_INSTANCE -match "XXXX" -and (Test-Path $TERRAFORM_DIR)) {
+    Write-Host "==> Lendo valores do terraform output..."
+    Push-Location $TERRAFORM_DIR
+    try { $tf = terraform output -json | Out-String | ConvertFrom-Json } finally { Pop-Location }
+    $CASE_ID         = $tf.case_id.value
+    $VICTIM_INSTANCE = $tf.victim_instance_id.value
+    $EVIDENCE_BUCKET = $tf.evidence_bucket.value
+    $REGION          = $tf.region.value
+    $OUTPUT_DIR      = "$env:USERPROFILE\forense\$CASE_ID"
+    Write-Host "   Vítima: $VICTIM_INSTANCE | Região: $REGION"
+}
+if ($VICTIM_INSTANCE -match "XXXX") { throw "Preencha as variáveis no topo do script (ou rode com o lab aplicado)." }
+
 # ------ Preparação ----------------------------------------------------------
 $ErrorActionPreference = "Stop"
 New-Item -ItemType Directory -Force -Path $OUTPUT_DIR | Out-Null
@@ -87,7 +103,7 @@ Write-Host "`n==> [2/5] Capturando memória (pode levar 1-3 min)..."
 $cmd = aws ssm send-command --instance-ids $VICTIM_INSTANCE `
     --document-name "AWS-RunShellScript" `
     --comment "Dump memoria AVML - Caso $CASE_ID" `
-    --parameters "commands=[`"/tmp/avml /tmp/$DUMP_NAME`",`"ls -lh /tmp/$DUMP_NAME`"]" `
+    --parameters "commands=[`"/tmp/avml acquire /tmp/$DUMP_NAME`",`"ls -lh /tmp/$DUMP_NAME`"]" `
     --timeout-seconds 600 `
     --region $REGION --output json | ConvertFrom-Json
 Wait-SsmCommand $cmd.Command.CommandId $VICTIM_INSTANCE

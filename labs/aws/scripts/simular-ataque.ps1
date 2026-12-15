@@ -137,7 +137,7 @@ finally {
 $fim = (Get-Date).ToUniversalTime()
 Write-Host "`nAtaque simulado concluído." -ForegroundColor Green
 Write-Host "   Janela (UTC): $($inicio.ToString('yyyy-MM-ddTHH:mm:ssZ')) a $($fim.ToString('yyyy-MM-ddTHH:mm:ssZ'))"
-Write-Host "   Chave usada : $keyId (fica ativa como IOC; o destroy apaga)"
+Write-Host "   Chave usada : $keyId (fica ativa como IOC; o destruir-lab.ps1 apaga)"
 Write-Host "   Eventos de gerenciamento aparecem no Event history em até ~5 min."
 Write-Host "   Eventos de dados (GetObject) só existem nos arquivos do trail no S3,"
 Write-Host "   entregues em ~5 a 15 min. Use coleta/*/04-coleta-nuvem para buscá-los."

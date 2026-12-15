@@ -101,7 +101,7 @@ Abra uma sessão SSM na vítima e capture com AVML (pré-instalado):
 ```bash
 aws ssm start-session --target $VICTIM
 # Já dentro da vítima:
-sudo avml /tmp/mem-$CASE.lime
+sudo avml acquire /tmp/mem-$CASE.lime   # a partir da v0.21 o AVML exige o subcomando acquire
 sha256sum /tmp/mem-$CASE.lime | tee /tmp/mem-$CASE.sha256
 aws s3 cp /tmp/mem-$CASE.lime   $EVID/memoria/mem-$CASE.lime
 aws s3 cp /tmp/mem-$CASE.sha256 $EVID/memoria/mem-$CASE.sha256

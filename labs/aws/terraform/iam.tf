@@ -113,12 +113,16 @@ resource "aws_iam_instance_profile" "forensic" {
 #
 # A chave de acesso NÃO é mais criada aqui: no Terraform o segredo ficava em
 # texto aberto no .tfstate. Quem cria a chave é o simular-ataque.ps1, o que
-# ainda gera um CreateAccessKey real no CloudTrail. force_destroy apaga as
-# chaves criadas fora do Terraform no destroy.
+# ainda gera um CreateAccessKey real no CloudTrail. As chaves criadas fora do
+# Terraform são apagadas pelo scripts/destruir-lab.ps1 antes do destroy.
+#
+# force_destroy fica DESLIGADO de propósito: com ele, o provedor tenta também
+# iam:DeleteLoginProfile, que o plano gratuito da AWS nega por SCP, e o destroy
+# trava neste usuário mesmo ele não tendo senha de console.
 
 resource "aws_iam_user" "persistence" {
   name          = "svc-backup-prod"
-  force_destroy = true
+  force_destroy = false
   tags          = { Note = "LAB-ARTIFACT" }
 }
 

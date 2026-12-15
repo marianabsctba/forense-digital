@@ -23,6 +23,22 @@ $REGION            = "sa-east-1"
 $OPERATOR          = $env:USERNAME
 $OUTPUT_DIR        = "$env:USERPROFILE\forense\$CASE_ID"
 
+# Se as variáveis acima ficarem com XXXX, o script lê os valores do
+# `terraform output` do lab (não precisa copiar nada à mão).
+$TERRAFORM_DIR     = Join-Path $PSScriptRoot "..\..\labs\aws\terraform"
+if ($VICTIM_INSTANCE -match "XXXX" -and (Test-Path $TERRAFORM_DIR)) {
+    Write-Host "==> Lendo valores do terraform output..."
+    Push-Location $TERRAFORM_DIR
+    try { $tf = terraform output -json | Out-String | ConvertFrom-Json } finally { Pop-Location }
+    $CASE_ID           = $tf.case_id.value
+    $VICTIM_INSTANCE   = $tf.victim_instance_id.value
+    $FORENSIC_INSTANCE = $tf.forensic_instance_id.value
+    $REGION            = $tf.region.value
+    $OUTPUT_DIR        = "$env:USERPROFILE\forense\$CASE_ID"
+    Write-Host "   Vítima: $VICTIM_INSTANCE | Forense: $FORENSIC_INSTANCE | Região: $REGION"
+}
+if ($VICTIM_INSTANCE -match "XXXX") { throw "Preencha as variáveis no topo do script (ou rode com o lab aplicado)." }
+
 # ------ Preparação ----------------------------------------------------------
 $ErrorActionPreference = "Stop"
 New-Item -ItemType Directory -Force -Path $OUTPUT_DIR | Out-Null

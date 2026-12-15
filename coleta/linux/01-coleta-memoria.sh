@@ -92,7 +92,7 @@ echo "==> [2/5] Capturando memória (pode levar 1-3 min)..."
 CMD_ID=$(aws ssm send-command --instance-ids "$VICTIM_INSTANCE" \
     --document-name "AWS-RunShellScript" \
     --comment "Dump memoria AVML - Caso $CASE_ID" \
-    --parameters "commands=[\"/tmp/avml /tmp/$DUMP_NAME\",\"ls -lh /tmp/$DUMP_NAME\"]" \
+    --parameters "commands=[\"/tmp/avml acquire /tmp/$DUMP_NAME\",\"ls -lh /tmp/$DUMP_NAME\"]" \
     --timeout-seconds 600 \
     --region "$REGION" --query "Command.CommandId" --output text)
 wait_ssm "$CMD_ID"

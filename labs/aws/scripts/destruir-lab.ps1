@@ -7,7 +7,9 @@
 # alunos na Fase 3 não pertencem ao Terraform e ficariam cobrando.
 #
 # O que faz:
-#   1. Desliga a proteção contra terminação das vítimas (Linux e Windows)
+#   1. Desliga a proteção contra terminação das vítimas (Linux e Windows) e
+#      apaga as chaves de acesso que o simular-ataque.ps1 criou para o
+#      svc-backup-prod (sem isso o IAM recusa apagar o usuário)
 #   2. Roda `terraform destroy` (pede o "yes" de sempre)
 #   3. Lista snapshots e volumes com a tag Case do caso e, com confirmação,
 #      apaga (são os criados pelos alunos com a tag do roteiro)
@@ -35,11 +37,26 @@ try {
     $vitimas = @($tf.victim_instance_id.value, $tf.victim_windows_instance_id.value) | Where-Object { $_ -like "i-*" }
 
     # ------ 1) Proteção contra terminação -----------------------------------
-    Write-Host "`n==> [1/3] Desligando proteção contra terminação das vítimas" -ForegroundColor Cyan
+    Write-Host "`n==> [1/3] Desligando proteção das vítimas e apagando chaves do atacante" -ForegroundColor Cyan
     foreach ($id in $vitimas) {
         aws ec2 modify-instance-attribute --region $REGION --instance-id $id --no-disable-api-termination
         if ($LASTEXITCODE -ne 0) { throw "Não consegui desligar a proteção de $id." }
         Write-Host "   $id liberada"
+    }
+
+    # As chaves do svc-backup-prod não pertencem ao Terraform. Sem apagá-las, o
+    # DeleteUser falha com DeleteConflict. (O force_destroy faria isso, mas também
+    # chama iam:DeleteLoginProfile, que o plano gratuito da AWS bloqueia.)
+    $usuario = "svc-backup-prod"
+    # Se o usuário já não existir, o list-access-keys falha: isso não é erro aqui.
+    $ErrorActionPreference = "Continue"
+    $chaves = aws iam list-access-keys --user-name $usuario --query "AccessKeyMetadata[].AccessKeyId" --output text 2>&1 |
+        Where-Object { $_ -is [string] }
+    $ErrorActionPreference = "Stop"
+    foreach ($k in (($chaves -split "\s+") | Where-Object { $_ -like "AKIA*" })) {
+        aws iam delete-access-key --user-name $usuario --access-key-id $k
+        if ($LASTEXITCODE -ne 0) { throw "Não consegui apagar a chave $k do $usuario." }
+        Write-Host "   chave $k do $usuario apagada"
     }
 
     # ------ 2) Terraform destroy --------------------------------------------
